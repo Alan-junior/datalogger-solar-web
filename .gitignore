@@ -1,0 +1,26 @@
+# Segredos / arquivos locais sensíveis (nunca publicar)
+.env
+*.salt
+*.enc
+*.key
+*.pem
+id_ed25519*
+config.salt
+backup_orangepi/
+datalogger_env/
+ssh_keys/
+
+# Bancos de dados e exports locais privados
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+
+# Sistema / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+__pycache__/
+node_modules/
+.vscode/

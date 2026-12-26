@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const savedScheme = localStorage.getItem('color-scheme');
+      if (savedScheme === 'light' || savedScheme === 'dark') {
+        document.querySelector('meta[name="color-scheme"]').content = savedScheme;
+      }
+    } catch {}
+  </script>
+  <meta name="description" content="Dashboard interativo somente leitura para visualizar dados de radiação PAR, temperatura do ar, umidade e temperatura de painel solar (UFPel) diretamente da planilha Google Sheets.">
+  <meta name="referrer" content="no-referrer">
+  <title>Datalogger Solar · UFPel</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23173f38'/%3E%3Ccircle cx='16' cy='12' r='5' fill='%23d4a84f'/%3E%3Cpath d='M6 20h20l-2 6H8l-2-6Z' fill='%23d4a84f' fill-opacity='.9'/%3E%3Cpath d='M12 20v6M20 20v6M7.2 23h17.6' stroke='%23173f38' stroke-width='1.5'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Ir para o conteúdo principal</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <svg class="brand-icon" viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
+          <rect width="36" height="36" rx="9" fill="rgba(255,255,255,0.12)" stroke="rgba(212,168,79,0.5)" stroke-width="1"/>
+          <circle cx="18" cy="12" r="4.5" fill="#d4a84f"/>
+          <path d="M18 4v2M11 6.5l1.4 1.4M25 6.5l-1.4 1.4M8.5 12h2M25.5 12h2" stroke="#d4a84f" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M7.5 21h21l-2.5 8H10l-2.5-8Z" fill="#f3f6f2" fill-opacity="0.92"/>
+          <path d="M14.5 21v8M21.5 21v8M8.8 25h18.4" stroke="#173f38" stroke-width="1.4"/>
+        </svg>
+        <div>
+          <h1 class="site-title">Datalogger Solar · UFPel</h1>
+          <p class="site-subtitle" id="header-source-status">Carregando dados...</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <span class="source-pill" id="source-badge">Demonstração</span>
+        <button type="button" class="btn btn-header" id="btn-refresh" aria-label="Atualizar dados">
+          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 10a7 7 0 1 1-2.05-4.95L17 7"/>
+            <path d="M17 3v4h-4"/>
+          </svg>
+          <span>Atualizar</span>
+        </button>
+        <button type="button" class="btn btn-header btn-icon" id="btn-theme-toggle">
+          <span class="theme-opt theme-opt-to-dark">
+            <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16.5 11.5A6.5 6.5 0 0 1 8.5 3.5a6.5 6.5 0 1 0 8 8Z"/>
+            </svg>
+            <span class="sr-only">Alternar para tema escuro</span>
+          </span>
+          <span class="theme-opt theme-opt-to-light">
+            <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="10" cy="10" r="3.5"/>
+              <path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4"/>
+            </svg>
+            <span class="sr-only">Alternar para tema claro</span>
+          </span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tabs-bar" aria-label="Seções do dashboard">
+    <div class="tabs-inner">
+      <div class="tablist" role="tablist" aria-label="Visualizações do datalogger">
+        <button type="button" role="tab" id="tab-visao-geral" aria-selected="true" tabindex="0" data-tab="visao-geral">
+          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+            <rect x="2.5" y="2.5" width="6.5" height="6.5" rx="1.2"/>
+            <rect x="11" y="2.5" width="6.5" height="6.5" rx="1.2"/>
+            <rect x="2.5" y="11" width="6.5" height="6.5" rx="1.2"/>
+            <rect x="11" y="11" width="6.5" height="6.5" rx="1.2"/>
+          </svg>
+          <span>Visão Geral</span>
+        </button>
+        <button type="button" role="tab" id="tab-graficos" aria-selected="false" tabindex="-1" data-tab="graficos">
+          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 16.5h14"/>
+            <path d="m4 13 3.5-4 3 2.5 5-6.5"/>
+          </svg>
+          <span>Gráficos</span>
+        </button>
+        <button type="button" role="tab" id="tab-resumo" aria-selected="false" tabindex="-1" data-tab="resumo">
+          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 16.5h14"/>
+            <rect x="4.5" y="10" width="2.8" height="6.5" rx="0.5"/>
+            <rect x="8.6" y="6" width="2.8" height="10.5" rx="0.5"/>
+            <rect x="12.7" y="8" width="2.8" height="8.5" rx="0.5"/>
+          </svg>
+          <span>Resumo Diário</span>
+        </button>
+        <button type="button" role="tab" id="tab-dados" aria-selected="false" tabindex="-1" data-tab="dados">
+          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+            <rect x="2.5" y="3.5" width="15" height="13" rx="1.5"/>
+            <path d="M2.5 8h15M7.5 8v8.5M12.5 8v8.5"/>
+          </svg>
+          <span>Dados &amp; Exportação</span>
+        </button>
+        <button type="button" role="tab" id="tab-fonte" aria-selected="false" tabindex="-1" data-tab="fonte">
+          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <ellipse cx="10" cy="5.5" rx="6.5" ry="2.5"/>
+            <path d="M3.5 5.5v4.5c0 1.38 2.91 2.5 6.5 2.5s6.5-1.12 6.5-2.5V5.5"/>
+            <path d="M3.5 10v4.5c0 1.38 2.91 2.5 6.5 2.5s6.5-1.12 6.5-2.5V10"/>
+          </svg>
+          <span>Fonte de Dados</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main id="main-content" class="main-container">
+    <div id="global-toast" class="alert-banner" role="status" aria-live="polite" hidden></div>
+
+    <div class="demo-banner" id="demo-banner" hidden>
+      <div>
+        <strong>Exibindo dados de demonstração (5 dias simulados).</strong>
+        <span>Conecte a planilha Google Sheets para visualizar as medições reais em modo somente leitura.</span>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" id="btn-go-source">Conectar planilha</button>
+    </div>
+
+    <section class="filter-bar" id="filter-bar" aria-label="Filtro de período">
+      <div class="preset-group" role="group" aria-label="Períodos rápidos">
+        <button type="button" class="preset-btn" data-range="1">Hoje / Último dia</button>
+        <button type="button" class="preset-btn" data-range="3">3 dias</button>
+        <button type="button" class="preset-btn active" data-range="7">7 dias</button>
+        <button type="button" class="preset-btn" data-range="30">30 dias</button>
+        <button type="button" class="preset-btn" data-range="all">Tudo</button>
+      </div>
+      <div class="date-inputs">
+        <label class="field-inline">
+          <span>De</span>
+          <input type="date" id="filter-from">
+        </label>
+        <label class="field-inline">
+          <span>Até</span>
+          <input type="date" id="filter-to">
+        </label>
+      </div>
+      <div class="filter-meta" id="filter-summary">0 leituras</div>
+    </section>
+
+    <div class="panels-stack">
+      <!-- ==================== ABA 1: VISÃO GERAL ==================== -->
+      <section role="tabpanel" id="panel-visao-geral" aria-labelledby="tab-visao-geral" data-panel="visao-geral">
+        <div class="panel-body">
+          <div class="kpi-grid" aria-label="Indicadores do período">
+            <article class="kpi-card">
+              <div class="kpi-label">PAR médio (última leitura)</div>
+              <div class="kpi-value" id="kpi-par-now">—</div>
+              <div class="kpi-sub" id="kpi-par-now-sub">µmol/m²/s</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-label">Pico PAR no período</div>
+              <div class="kpi-value" id="kpi-par-peak">—</div>
+              <div class="kpi-sub" id="kpi-par-peak-sub">µmol/m²/s</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-label">DLI médio diário</div>
+              <div class="kpi-value" id="kpi-dli-avg">—</div>
+              <div class="kpi-sub" id="kpi-dli-avg-sub">mol/m²/dia</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-label">ΔT máx. (Painel − Ar)</div>
+              <div class="kpi-value" id="kpi-delta-max">—</div>
+              <div class="kpi-sub" id="kpi-delta-max-sub">°C</div>
+            </article>
+          </div>
+
+          <div class="section-head">
+            <h2>Leituras atuais dos 11 sensores</h2>
+            <span class="muted-note" id="overview-last-ts">Última leitura: —</span>
+          </div>
+
+          <div id="sensor-groups" class="sensor-groups"></div>
+
+          <div class="card chart-card overview-chart-card">
+            <div class="card-head">
+              <div>
+                <h3>Curva de radiação PAR no período</h3>
+                <p class="card-desc">Média dos sensores ZTS300 e curva de temperatura do painel</p>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-open-charts">Ver todos os gráficos</button>
+            </div>
+            <div id="chart-overview" class="chart-box chart-box-compact"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== ABA 2: GRÁFICOS ==================== -->
+      <section role="tabpanel" id="panel-graficos" aria-labelledby="tab-graficos" data-panel="graficos" hidden="until-found">
+        <div class="panel-body">
+          <div class="section-head">
+            <h2>Séries temporais interativas</h2>
+            <span class="muted-note">Arraste no gráfico para zoom · Duplo clique restaura · Clique na legenda para ocultar/mostrar séries</span>
+          </div>
+
+          <div class="charts-grid">
+            <article class="card chart-card chart-card-wide">
+              <div class="card-head">
+                <div>
+                  <h3>Irradiância PAR · ZTS300 (1 a 5)</h3>
+                  <p class="card-desc">Radiação fotossinteticamente ativa em µmol/m²/s</p>
+                </div>
+              </div>
+              <div id="chart-par" class="chart-box chart-box-tall"></div>
+            </article>
+
+            <article class="card chart-card chart-card-wide">
+              <div class="card-head">
+                <div>
+                  <h3>Temperatura: Painel (DS18B20) vs Ar (SHT45)</h3>
+                  <p class="card-desc">Comparação térmica em °C ao longo do período</p>
+                </div>
+              </div>
+              <div id="chart-temp" class="chart-box chart-box-tall"></div>
+            </article>
+
+            <article class="card chart-card">
+              <div class="card-head">
+                <div>
+                  <h3>Umidade Relativa · SHT45 (1 e 2)</h3>
+                  <p class="card-desc">Umidade ambiente em %RH</p>
+                </div>
+              </div>
+              <div id="chart-rh" class="chart-box"></div>
+            </article>
+
+            <article class="card chart-card">
+              <div class="card-head">
+                <div>
+                  <h3>Diferença Térmica ΔT (Painel − Ar)</h3>
+                  <p class="card-desc">Aquecimento líquido dos módulos acima da temperatura ambiente (°C)</p>
+                </div>
+              </div>
+              <div id="chart-delta" class="chart-box"></div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== ABA 3: RESUMO DIÁRIO ==================== -->
+      <section role="tabpanel" id="panel-resumo" aria-labelledby="tab-resumo" data-panel="resumo" hidden="until-found">
+        <div class="panel-body">
+          <div class="section-head">
+            <div>
+              <h2>Resumo Diário</h2>
+              <p class="muted-note" id="summary-origin-note">Calculado automaticamente a partir das leituras filtradas.</p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-export-summary">Baixar resumo (.CSV)</button>
+          </div>
+
+          <div class="charts-grid charts-grid-3">
+            <article class="card chart-card">
+              <div class="card-head">
+                <div>
+                  <h3>DLI Diário</h3>
+                  <p class="card-desc">Integral de luz diária (mol/m²/dia)</p>
+                </div>
+              </div>
+              <div id="chart-summary-dli" class="chart-box chart-box-compact"></div>
+            </article>
+
+            <article class="card chart-card">
+              <div class="card-head">
+                <div>
+                  <h3>Pico PAR por dia</h3>
+                  <p class="card-desc">Maior irradiância registrada (µmol/m²/s)</p>
+                </div>
+              </div>
+              <div id="chart-summary-peak" class="chart-box chart-box-compact"></div>
+            </article>
+
+            <article class="card chart-card">
+              <div class="card-head">
+                <div>
+                  <h3>Térmico Diário</h3>
+                  <p class="card-desc">Máx. painel, máx. ar e ΔT máx. (°C)</p>
+                </div>
+              </div>
+              <div id="chart-summary-temp" class="chart-box chart-box-compact"></div>
+            </article>
+          </div>
+
+          <div class="card table-card">
+            <div tabindex="0" role="region" aria-labelledby="summary-table-caption" class="table-wrapper summary-table-wrapper">
+              <table id="summary-table" class="data-table summary-table">
+                <caption id="summary-table-caption" class="sr-only">Tabela de resumo diário do datalogger solar</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" data-type="text" aria-sort="descending"><button type="button" commandfor="summary-table" command="--sort">Data<span class="sort-icon" aria-hidden="true"></span></button></th>
+                    <th scope="col" data-type="number"><button type="button" commandfor="summary-table" command="--sort">Amostras<span class="sort-icon" aria-hidden="true"></span></button></th>
+                    <th scope="col" data-type="number"><button type="button" commandfor="summary-table" command="--sort">Pico PAR<span class="sort-icon" aria-hidden="true"></span></button></th>
+                    <th scope="col" data-type="text">Hora pico</th>
+                    <th scope="col" data-type="number"><button type="button" commandfor="summary-table" command="--sort">DLI (mol/m²)<span class="sort-icon" aria-hidden="true"></span></button></th>
+                    <th scope="col" data-type="number"><button type="button" commandfor="summary-table" command="--sort">T. Ar méd.<span class="sort-icon" aria-hidden="true"></span></button></th>
+                    <th scope="col" data-type="number"><button type="button" commandfor="summary-table" command="--sort">T. Ar máx.<span class="sort-icon" aria-hidden="true"></span></button></th>
+                    <th scope="col" data-type="number"><button type="button" commandfor="summary-table" command="--sort">Umidade méd.<span class="sort-icon" aria-hidden="true"></span></button></th>
+                    <th scope="col" data-type="number"><button type="button" commandfor="summary-table" command="--sort">Painel méd.<span class="sort-icon" aria-hidden="true"></span></button></th>
+                    <th scope="col" data-type="number"><button type="button" commandfor="summary-table" command="--sort">Painel máx.<span class="sort-icon" aria-hidden="true"></span></button></th>
+                    <th scope="col" data-type="number"><button type="button" commandfor="summary-table" command="--sort">ΔT máx.<span class="sort-icon" aria-hidden="true"></span></button></th>
+                  </tr>
+                </thead>
+                <tbody id="summary-tbody"></tbody>
+              </table>
+            </div>
+            <div id="summary-sort-status" class="sr-only" role="status" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== ABA 4: DADOS & EXPORTAÇÃO ==================== -->
+      <section role="tabpanel" id="panel-dados" aria-labelledby="tab-dados" data-panel="dados" hidden="until-found">
+        <div class="panel-body">
+          <div class="section-head">
+            <div>
+              <h2>Tabela de leituras e exportação</h2>
+              <p class="muted-note" id="table-count-note">0 registros no filtro atual.</p>
+            </div>
+            <div class="export-actions">
+              <label class="field-inline">
+                <span>Separador</span>
+                <select id="csv-delimiter">
+                  <option value=";">Ponto e vírgula (; Excel BR)</option>
+                  <option value=",">Vírgula (, padrão)</option>
+                </select>
+              </label>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-export-filtered">Baixar filtrados (.CSV)</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-export-all">Baixar tudo (.CSV)</button>
+            </div>
+          </div>
+
+          <div class="table-toolbar">
+            <label class="search-field">
+              <span class="sr-only">Buscar por data ou hora</span>
+              <input type="search" id="table-search" placeholder="Buscar data ou hora (ex.: 2026-12-21 ou 12:30)...">
+            </label>
+            <label class="checkbox-inline">
+              <input type="checkbox" id="filter-missing-only">
+              <span>Somente leituras com falha/ausência</span>
+            </label>
+            <label class="field-inline">
+              <span>Linhas/página</span>
+              <select id="page-size">
+                <option value="25">25</option>
+                <option value="50" selected>50</option>
+                <option value="100">100</option>
+                <option value="250">250</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="card table-card">
+            <div tabindex="0" role="region" aria-labelledby="readings-table-caption" class="table-wrapper readings-table-wrapper">
+              <table id="readings-table" class="data-table">
+                <caption id="readings-table-caption" class="sr-only">Leituras filtradas dos 11 sensores do datalogger solar</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" data-type="number" aria-sort="descending"><button type="button" commandfor="readings-table" command="--sort">Data / Hora<span class="sort-icon" aria-hidden="true"></span></button></th>
+                    <th scope="col" data-type="number"><button type="button" commandfor="readings-table" command="--sort">PAR 1<span class="sort-icon" aria-hidden="true"></span></button></th>
+                    <th scope="col" data-type="number"><button type="button" commandfor="readings-table" command="--sort">PAR 2<span class="sort-icon" aria-hidden="true"></span></button></th>
+                    <th scope="col" data-type="number"><button type="button" commandfor="readings-table" command="--sort">PAR 3<span class="sort-icon" aria-hidden="true"></span></button></th>
+                    <th scope="col" data-type="number"><button type="button" commandfor="readings-table" command="--sort">PAR 4<span class="sort-icon" aria-hidden="true"></span></button></th>
+                    <th scope="col" data-type="number"><button type="button" commandfor="readings-table" command="--sort">PAR 5<span class="sort-icon" aria-hidden="true"></span></button></th>
+                    <th scope="col" data-type="number"><button type="button" commandfor="readings-table" command="--sort">Ar 1 (°C)<span class="sort-icon" aria-hidden="true"></span></button></th>
+                    <th scope="col" data-type="number"><button type="button" commandfor="readings-table" command="--sort">Umid. 1 (%)<span class="sort-icon" aria-hidden="true"></span></button></th>
+                    <th scope="col" data-type="number"><button type="button" commandfor="readings-table" command="--sort">Ar 2 (°C)<span class="sort-icon" aria-hidden="true"></span></button></th>
+                    <th scope="col" data-type="number"><button type="button" commandfor="readings-table" command="--sort">Umid. 2 (%)<span class="sort-icon" aria-hidden="true"></span></button></th>
+                    <th scope="col" data-type="number"><button type="button" commandfor="readings-table" command="--sort">Painel 1 (°C)<span class="sort-icon" aria-hidden="true"></span></button></th>
+                    <th scope="col" data-type="number"><button type="button" commandfor="readings-table" command="--sort">Painel 2 (°C)<span class="sort-icon" aria-hidden="true"></span></button></th>
+                  </tr>
+                </thead>
+                <tbody id="readings-tbody"></tbody>
+              </table>
+            </div>
+            <div class="pagination-bar">
+              <span id="pagination-info" class="muted-note">Página 1 de 1</span>
+              <div class="pagination-buttons">
+                <button type="button" class="btn btn-ghost btn-xs" id="page-first">Primeira</button>
+                <button type="button" class="btn btn-ghost btn-xs" id="page-prev">Anterior</button>
+                <button type="button" class="btn btn-ghost btn-xs" id="page-next">Próxima</button>
+                <button type="button" class="btn btn-ghost btn-xs" id="page-last">Última</button>
+              </div>
+            </div>
+            <div id="readings-sort-status" class="sr-only" role="status" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== ABA 5: FONTE DE DADOS ==================== -->
+      <section role="tabpanel" id="panel-fonte" aria-labelledby="tab-fonte" data-panel="fonte" hidden="until-found">
+        <div class="panel-body">
+          <div class="source-grid">
+            <article class="card source-card-wide">
+              <h3>1. Planilha Google Sheets ao vivo (somente leitura)</h3>
+              <p class="card-desc">Os dados vêm exclusivamente da planilha Google Sheets. Use a URL do Web App <strong>somente leitura</strong> criado com <code>apps_script/apps_script_public_api.gs</code>, ou uma URL pública CSV da própria planilha.</p>
+
+              <form id="sheets-form" class="settings-form">
+                <label class="form-field">
+                  <span>URL do Web App Apps Script (somente leitura)</span>
+                  <input type="url" id="input-apps-script-url" placeholder="https://script.google.com/macros/s/.../exec">
+                </label>
+
+                <label class="form-field">
+                  <span>Ou URL CSV publicada do Google Sheets</span>
+                  <input type="url" id="input-csv-url" placeholder="https://docs.google.com/spreadsheets/d/.../export?format=csv">
+                </label>
+
+                <div class="form-row">
+                  <label class="form-field">
+                    <span>Janela inicial (Apps Script)</span>
+                    <select id="input-fetch-days">
+                      <option value="3">Últimos 3 dias</option>
+                      <option value="7" selected>Últimos 7 dias</option>
+                      <option value="14">Últimos 14 dias</option>
+                      <option value="30">Últimos 30 dias</option>
+                    </select>
+                  </label>
+                  <label class="form-field">
+                    <span>Atualização automática</span>
+                    <select id="input-auto-refresh">
+                      <option value="0">Desligada</option>
+                      <option value="60" selected>A cada 60s</option>
+                      <option value="300">A cada 5 min</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary btn-sm">Conectar e carregar</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-load-demo">Voltar à demonstração</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-settings">Limpar URLs salvas</button>
+                </div>
+              </form>
+
+              <div class="security-note">
+                <strong>Aviso de segurança:</strong> nunca publique neste site a URL de produção usada pela Orange Pi (<code>google_apps_script.gs</code> com <code>doPost</code>). Ela permite alterar configurações e comandos remotos; use sempre a API separada somente leitura.
+              </div>
+            </article>
+
+            <article class="card">
+              <h3>2. Aparência</h3>
+              <p class="card-desc">O tema segue o sistema por padrão. Você pode fixar claro ou escuro neste navegador.</p>
+              <fieldset class="theme-fieldset">
+                <legend class="sr-only">Esquema de cores</legend>
+                <label class="radio-option">
+                  <input type="radio" name="theme-pref" value="system" checked>
+                  <span id="theme-system-label">Sistema</span>
+                </label>
+                <label class="radio-option">
+                  <input type="radio" name="theme-pref" value="light">
+                  <span>Claro</span>
+                </label>
+                <label class="radio-option">
+                  <input type="radio" name="theme-pref" value="dark">
+                  <span>Escuro</span>
+                </label>
+              </fieldset>
+            </article>
+
+            <article class="card">
+              <h3>3. Privacidade e somente leitura</h3>
+              <ul class="info-list">
+                <li><strong>Sem upload de arquivos:</strong> os dados são lidos exclusivamente da planilha Google Sheets; nenhum arquivo é enviado ao site.</li>
+                <li><strong>Somente leitura:</strong> não existe escrita na planilha, comando remoto ou acionamento de relê neste painel.</li>
+                <li><strong>Download local:</strong> as leituras carregadas e o resumo diário podem ser baixados em <code>.csv</code> diretamente no navegador.</li>
+                <li><strong>Preferências locais:</strong> apenas as URLs configuradas e a preferência de tema ficam em <code>localStorage</code>.</li>
+                <li><strong>Cálculo de DLI:</strong> quando a planilha não traz a aba <code>Resumo_Diario</code>, o site calcula o DLI usando o intervalo real entre leituras consecutivas (descartando lacunas maiores que 1h).</li>
+              </ul>
+            </article>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>Datalogger de Radiação Solar · UFPel — Painel estático somente leitura para GitHub Pages</p>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
